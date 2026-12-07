@@ -45,8 +45,27 @@ function rebuildIndex() {
 }
 rebuildIndex();
 
+const ALLOWED_MIME_TO_EXT = {
+  "image/jpeg": ".jpg",
+  "image/jpg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+  "image/avif": ".avif",
+};
+
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 app.use(cors({
-  origin: "*",
+  origin: (origin, callback) => {
+    if (!origin || ALLOWED_ORIGINS.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error("Origen no permitido por CORS"));
+  },
   methods: ["GET", "POST", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"]
 }));
@@ -74,9 +93,12 @@ app.use("/uploads", (req, res, next) => {
     return res.status(403).send("Acceso denegado");
   }
 
+  // Cabeceras de seguridad para evitar ejecución de scripts embebidos (Stored XSS)
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'none'; script-src 'none'");
+
   // 1. Si existe en la ruta exacta solicitada
   if (fs.existsSync(directPath) && fs.statSync(directPath).isFile()) {
-    res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.setHeader("Cache-Control", "public, max-age=604800");
     return res.sendFile(directPath);
@@ -86,7 +108,6 @@ app.use("/uploads", (req, res, next) => {
   const normalizedRel = reqSubPath.toLowerCase();
   const matchedByRel = fileIndex.get(normalizedRel);
   if (matchedByRel && fs.existsSync(matchedByRel) && fs.statSync(matchedByRel).isFile()) {
-    res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.setHeader("Cache-Control", "public, max-age=604800");
     return res.sendFile(matchedByRel);
@@ -96,7 +117,6 @@ app.use("/uploads", (req, res, next) => {
     const filename = path.basename(reqSubPath).toLowerCase();
     const matchedPath = fileIndex.get(filename);
     if (matchedPath && fs.existsSync(matchedPath) && fs.statSync(matchedPath).isFile()) {
-      res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
       res.setHeader("Cache-Control", "public, max-age=604800");
       return res.sendFile(matchedPath);
@@ -118,19 +138,21 @@ const storage = multer.diskStorage({
     cb(null, targetDir);
   },
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname) || ".jpg";
-    const cleanBase = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 30);
+    const safeExt = ALLOWED_MIME_TO_EXT[String(file.mimetype || "").toLowerCase()] || ".jpg";
+    const origExt = path.extname(file.originalname);
+    const cleanBase = path.basename(file.originalname, origExt).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 30) || "img";
     const uniqueSuffix = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
-    cb(null, `${cleanBase}_${uniqueSuffix}${ext}`);
+    cb(null, `${cleanBase}_${uniqueSuffix}${safeExt}`);
   }
 });
 
 const upload = multer({
   storage,
-  limits: { fileSize: 30 * 1024 * 1024 },
+  limits: { fileSize: 15 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    if (!file.mimetype.startsWith("image/")) {
-      return cb(new Error("Solo se permiten archivos de imagen."));
+    const mime = String(file.mimetype || "").toLowerCase();
+    if (!ALLOWED_MIME_TO_EXT[mime]) {
+      return cb(new Error("Formato no permitido. Usa JPG, PNG, WEBP, GIF o AVIF (SVG bloqueado por seguridad)."));
     }
     cb(null, true);
   }
@@ -180,7 +202,8 @@ app.post("/api/upload", upload.single("file"), (req, res) => {
   }
 });
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`🚀 Servidor local de medios activo en http://localhost:${PORT}`);
+const BIND_HOST = process.env.HOST || "127.0.0.1";
+app.listen(PORT, BIND_HOST, () => {
+  console.log(`🚀 Servidor local de medios activo en http://${BIND_HOST}:${PORT}`);
   console.log(`📁 Carpeta de almacenamiento local: ${UPLOADS_DIR}`);
 });

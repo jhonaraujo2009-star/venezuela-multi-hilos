@@ -143,11 +143,14 @@ export default function RegisterStorePage() {
         return;
       }
 
-      // 🌟 FASE 1: RASTREO SILENCIOSO DE IP AL REGISTRARSE
+      // 🌟 FASE 1: RASTREO SILENCIOSO DE IP AL REGISTRARSE (Con timeout para nunca congelar el registro)
       let ipOperacion = "Desconocida";
       let paisOperacion = "Desconocido";
       try {
-        const ipResponse = await fetch('https://ipapi.co/json/');
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 2500);
+        const ipResponse = await fetch("https://ipapi.co/json/", { signal: controller.signal });
+        clearTimeout(timeoutId);
         const ipData = await ipResponse.json();
         ipOperacion = ipData.ip || "Desconocida";
         paisOperacion = ipData.country_name || "Desconocido";
@@ -158,26 +161,36 @@ export default function RegisterStorePage() {
       const userCred = await createUserWithEmailAndPassword(auth, cleanEmail, formData.password);
       const user = userCred.user;
 
-      await setDoc(doc(db, "stores", cleanUrl), {
-        nombre: formData.storeName.trim(),
-        ownerId: user.uid,
-        ownerEmail: cleanEmail,
-        primaryColor: "#ec4899", 
-        createdAt: serverTimestamp(),
-        verification: { status: "none" }, 
-        isActive: true,
-        ip_registro: ipOperacion,
-        pais_registro: paisOperacion,
-        ip_operacion: ipOperacion,
-        pais_operacion: paisOperacion,
-        last_login: serverTimestamp(),
-        comision_porcentaje: 5,
-        deuda_comision: 0,
-        total_productos: 0,
-        ventas_consolidadas: 0,
-        visits: 0,
-        onboardingCompleted: false
-      });
+      try {
+        await setDoc(doc(db, "stores", cleanUrl), {
+          nombre: formData.storeName.trim(),
+          ownerId: user.uid,
+          ownerEmail: cleanEmail,
+          primaryColor: "#ec4899", 
+          createdAt: serverTimestamp(),
+          verification: { status: "none" }, 
+          isActive: true,
+          ip_registro: ipOperacion,
+          pais_registro: paisOperacion,
+          ip_operacion: ipOperacion,
+          pais_operacion: paisOperacion,
+          last_login: serverTimestamp(),
+          comision_porcentaje: 5,
+          deuda_comision: 0,
+          total_productos: 0,
+          ventas_consolidadas: 0,
+          visits: 0,
+          onboardingCompleted: false
+        });
+      } catch (storeWriteErr) {
+        // 🔒 Rollback automático: evitar cuentas huérfanas bloqueadas en Auth si falla la escritura en Firestore
+        try {
+          await user.delete();
+        } catch (rollbackErr) {
+          console.warn("Error revirtiendo usuario huérfano:", rollbackErr);
+        }
+        throw storeWriteErr;
+      }
 
       try {
         localStorage.setItem(`onboarding_pending_${cleanUrl}`, "true");

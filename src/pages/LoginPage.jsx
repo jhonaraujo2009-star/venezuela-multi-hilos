@@ -186,7 +186,10 @@ export default function LoginPage() {
         };
 
         try {
-          const ipResponse = await fetch("https://ipapi.co/json/");
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 2500);
+          const ipResponse = await fetch("https://ipapi.co/json/", { signal: controller.signal });
+          clearTimeout(timeoutId);
           const ipData = await ipResponse.json();
           updates.ip_operacion = ipData.ip || "Desconocida";
           updates.pais_operacion = ipData.country_name || "Desconocido";
@@ -231,7 +234,10 @@ export default function LoginPage() {
         };
 
         try {
-          const ipResponse = await fetch("https://ipapi.co/json/");
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 2500);
+          const ipResponse = await fetch("https://ipapi.co/json/", { signal: controller.signal });
+          clearTimeout(timeoutId);
           const ipData = await ipResponse.json();
           updates.ip_operacion = ipData.ip || "Desconocida";
           updates.pais_operacion = ipData.country_name || "Desconocido";

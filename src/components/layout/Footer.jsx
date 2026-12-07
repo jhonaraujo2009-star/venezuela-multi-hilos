@@ -1,6 +1,20 @@
 import { useApp } from "../../context/AppContext";
 import toast from "react-hot-toast";
 
+function sanitizeExternalUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return "#";
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed === "#") return "#";
+  // Bloquear esquemas peligrosos como javascript:, data:, vbscript:
+  if (/^(javascript|data|vbscript|file):/i.test(trimmed)) return "#";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  // Si el vendedor escribió instagram.com/tienda sin https://, normalizar de forma segura
+  if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return "#";
+}
+
 export default function Footer() {
   const { storeData } = useApp();
 
@@ -25,9 +39,9 @@ export default function Footer() {
     (formattedStorePhone.length >= 10 ? `https://wa.me/${formattedStorePhone}` : "#");
 
   const defaultSocialLinks = {
-    whatsapp: dynamicStoreWhatsAppLink,
-    instagram: storeData?.socialLinks?.instagram || "#",
-    tiktok: storeData?.socialLinks?.tiktok || "#",
+    whatsapp: sanitizeExternalUrl(dynamicStoreWhatsAppLink),
+    instagram: sanitizeExternalUrl(storeData?.socialLinks?.instagram),
+    tiktok: sanitizeExternalUrl(storeData?.socialLinks?.tiktok),
   };
   
   const customIcons = storeData?.customIcons || {};
@@ -47,7 +61,7 @@ export default function Footer() {
                 key={social}
                 href={link}
                 target={isUnconfigured ? "_self" : "_blank"}
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 onClick={(e) => {
                   if (isUnconfigured) {
                     e.preventDefault();

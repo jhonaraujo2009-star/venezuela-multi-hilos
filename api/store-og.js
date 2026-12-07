@@ -22,6 +22,13 @@ function escapeHtml(text) {
     .replace(/>/g, "&gt;");
 }
 
+// Validar que una URL externa sea estrictamente HTTP/HTTPS (previene javascript:/data: en OG tags)
+function safeHttpUrl(candidate, fallback) {
+  if (!candidate || typeof candidate !== "string") return fallback;
+  const trimmed = candidate.trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : fallback;
+}
+
 export default async function handler(req, res) {
   // Solo aceptar GET
   if (req.method !== "GET") {
@@ -91,7 +98,12 @@ export default async function handler(req, res) {
   const safeTitle = escapeHtml(storeName);
   const safeDesc  = escapeHtml(storeDescription);
   const safeUrl   = escapeHtml(storeUrl);
-  const safeImage = escapeHtml(storeImage);
+  const safeImage = escapeHtml(safeHttpUrl(storeImage, `${protocol}://${host}/vite.svg`));
+
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Cache-Control", "public, s-maxage=120, stale-while-revalidate=600");
 
   const html = `<!DOCTYPE html>
 <html lang="es">

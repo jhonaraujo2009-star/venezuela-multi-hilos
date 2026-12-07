@@ -11,6 +11,7 @@ export default function AdminOrders() {
   const [statusFilter, setStatusFilter] = useState("todos");
   
   const [expandedOrderId, setExpandedOrderId] = useState(null);
+  const [updatingOrderId, setUpdatingOrderId] = useState(null);
 
   const STATUSES = [
     { id: "pending", label: "⏳ Pendiente", color: "bg-yellow-100 text-yellow-700 border-yellow-200", badge: "bg-yellow-500" },
@@ -60,8 +61,10 @@ export default function AdminOrders() {
   const getItemName = (item) => item?.name || "Producto Desconocido";
   const getItemQty = (item) => Number(item?.qty ?? item?.quantity ?? 1);
 
-  // 🌟 ACTUALIZAR ESTADO: Sincroniza inventario, ventas y comisiones
+  // 🌟 ACTUALIZAR ESTADO: Sincroniza inventario, ventas y comisiones (Con bloqueo anti-doble clic)
   const updateOrderStatus = async (orderId, newStatus) => {
+    if (updatingOrderId === orderId) return;
+    setUpdatingOrderId(orderId);
     try {
       const order = orders.find(o => o.id === orderId);
       if (!order || !storeData?.id || order.storeId !== storeData.id) {
@@ -234,6 +237,8 @@ export default function AdminOrders() {
     } catch (error) {
       console.error("Error actualizando pedido:", error);
       toast.error("No se pudo actualizar el estado");
+    } finally {
+      setUpdatingOrderId(null);
     }
   };
 

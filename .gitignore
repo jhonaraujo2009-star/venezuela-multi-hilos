@@ -16,6 +16,8 @@ dev-dist
 *.pem
 *.key
 serviceAccountKey.json
+server_media/.env
+server_media/uploads/
 
 # OS
 .DS_Store

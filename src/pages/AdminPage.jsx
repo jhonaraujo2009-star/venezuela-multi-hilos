@@ -53,17 +53,17 @@ export default function AdminPage() {
     }
   }, [storeId, storeData, navigate, isActualStoreOwner]);
 
+  // 🌟 NOTIFICACIONES PUSH EN EL TELÉFONO PARA PEDIDOS ENTRANTES (Llamado incondicionalmente respetando Reglas de Hooks de React)
+  const { permission, requestPermission, pendingCount } = useOrderNotifications(
+    isActualStoreOwner ? storeId : "",
+    (targetPath) => navigate(targetPath)
+  );
+
   // 🔒 Defensa en profundidad: si no posee sesión válida o propiedad de esta tienda, redirigir a su login
   if (!isActualStoreOwner) {
     const loginTarget = storeId ? `/login?store=${encodeURIComponent(storeId)}` : "/login";
     return <Navigate to={loginTarget} replace />;
-  } 
-
-  // 🌟 NOTIFICACIONES PUSH EN EL TELÉFONO PARA PEDIDOS ENTRANTES
-  const { permission, requestPermission, pendingCount } = useOrderNotifications(
-    storeId,
-    (targetPath) => navigate(targetPath)
-  );
+  }
 
   const NAV_ITEMS = [
     { path: `/${storeId}/admin`, label: "⚙️ Ajustes", end: true },

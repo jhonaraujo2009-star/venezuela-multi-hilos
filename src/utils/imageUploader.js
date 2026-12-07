@@ -75,19 +75,40 @@ async function compressImage(file, maxBytes = MAX_FILE_BYTES, maxWidth = 2560) {
  * @param {string} folder Carpeta destino (ej: 'tienda_maquillaje/bisuterajhon')
  * @returns {Promise<string>} URL pública HTTPS de la imagen
  */
+const ALLOWED_IMAGE_MIMES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+  "image/heic",
+  "image/heif",
+]);
+
+const MAX_RAW_INPUT_BYTES = 25 * 1024 * 1024;
+
 export async function uploadImage(file, folder = "general") {
   if (!file) throw new Error("No se proporcionó archivo.");
+
+  const mime = String(file.type || "").toLowerCase();
+  const ext = String(file.name || "").split(".").pop()?.toLowerCase() || "";
+  if (!ALLOWED_IMAGE_MIMES.has(mime) || ext === "svg" || ext === "html" || ext === "htm") {
+    throw new Error("Formato de archivo no permitido. Usa JPG, PNG, WEBP o GIF.");
+  }
+  if (file.size > MAX_RAW_INPUT_BYTES) {
+    throw new Error("El archivo supera el límite máximo permitido (25 MB).");
+  }
 
   // 1. Respetar límite de 2 MB manteniendo máxima resolución
   const fileToUpload = await compressImage(file);
 
-  // 2. Envío directo a Cloudinary mediante upload preset unsigned
+  // 2. Envío directo a Cloudinary mediante upload preset unsigned (carpeta saneada)
+  const safeFolder = String(folder || "general").replace(/[^a-zA-Z0-9_\-\/]/g, "") || "general";
   const formData = new FormData();
   formData.append("file", fileToUpload);
   formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
-  if (folder) {
-    formData.append("folder", folder);
-  }
+  formData.append("folder", safeFolder);
 
   const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, {
     method: "POST",

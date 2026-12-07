@@ -5,6 +5,7 @@ import { useCart } from "../../context/CartContext";
 import { useApp } from "../../context/AppContext";
 import { useBackButton } from "../../hooks/useBackButton";
 import { normalizeImageUrl } from "../../utils/imageNormalizer";
+import { calculateProductPricing } from "../../utils/pricing";
 import toast from "react-hot-toast";
 
 const formatStoreWhatsAppPhone = (rawValue) => {
@@ -63,6 +64,7 @@ export default function CartDrawer({ onSelectProduct }) {
   const [selectedPayment, setSelectedPayment] = useState(null);
   const [step, setStep] = useState(1); 
   const [customer, setCustomer] = useState({ name: "", phone: "" });
+  const [submittingOrder, setSubmittingOrder] = useState(false);
 
   // 🌟 METADATOS DE TIENDAS EN LA BOLSA (Nombre, teléfono, logo)
   const [storeMetaMap, setStoreMetaMap] = useState({});
@@ -392,8 +394,11 @@ export default function CartDrawer({ onSelectProduct }) {
   };
 
   const sendOrder = async () => {
+    if (submittingOrder) return;
     if (selectedItems.length === 0) return toast.error("No hay artículos seleccionados");
-    if (!customer.name || !customer.phone) return toast.error("Dinos tu nombre y teléfono");
+    const trimmedName = String(customer.name || "").trim().slice(0, 120);
+    const trimmedPhone = String(customer.phone || "").trim().slice(0, 30);
+    if (!trimmedName || !trimmedPhone) return toast.error("Dinos tu nombre y teléfono");
     if (!activeCheckoutStoreId) return toast.error("No se pudo identificar la tienda de la orden");
 
     const normalizedCheckoutId = String(activeCheckoutStoreId).trim().toLowerCase();
@@ -405,8 +410,9 @@ export default function CartDrawer({ onSelectProduct }) {
       idNumber: "N/A"
     };
 
+    setSubmittingOrder(true);
     try {
-      // 🔒 Validación estricta contra la BD por storeId (sin ningún fallback global ni del Super Admin)
+      // 🔒 1. Validación estricta de tienda contra la BD por storeId
       let verifiedStoreDoc =
         activeStoreData?.id &&
         String(activeStoreData.id).trim().toLowerCase() === normalizedCheckoutId
@@ -434,13 +440,91 @@ export default function CartDrawer({ onSelectProduct }) {
         return;
       }
 
+      // 🔒 2. Re-verificar precios reales, stock y pertenencia a la tienda directamente en Firestore (anti-manipulación de localStorage)
+      const uniqueIds = [...new Set(selectedItems.map((i) => i.product?.id).filter(Boolean))];
+      const freshProductDocs = {};
+      await Promise.all(
+        uniqueIds.map(async (pId) => {
+          const pSnap = await getDoc(doc(db, "products", pId));
+          if (pSnap.exists()) {
+            freshProductDocs[pId] = { id: pSnap.id, ...pSnap.data() };
+          }
+        })
+      );
+
+      const verifiedItems = [];
+      for (const item of selectedItems) {
+        const pId = item.product?.id;
+        const freshProd = pId ? freshProductDocs[pId] : null;
+        if (!freshProd) {
+          toast.error(`El producto "${item.product?.name || "seleccionado"}" ya no está disponible.`);
+          return;
+        }
+        if (String(freshProd.storeId || "").trim().toLowerCase() !== normalizedCheckoutId) {
+          toast.error(`El producto "${freshProd.name || "seleccionado"}" no pertenece a esta tienda.`);
+          return;
+        }
+
+        let availableStock = Number(freshProd.totalStock ?? freshProd.stock ?? 0);
+        if (item.variant && Array.isArray(freshProd.variants) && freshProd.variants.length > 0) {
+          const matchedVar = freshProd.variants.find(
+            (v) => v.id === item.variant?.id || v.label === (item.variant?.label || item.variant)
+          );
+          availableStock = matchedVar ? Number(matchedVar.stock ?? 0) : 0;
+        }
+        const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
+        if (availableStock < qty) {
+          toast.error(
+            availableStock <= 0
+              ? `"${freshProd.name}" se acaba de agotar.`
+              : `Solo quedan ${availableStock} unidades de "${freshProd.name}".`
+          );
+          return;
+        }
+
+        const livePricing = calculateProductPricing(freshProd);
+        verifiedItems.push({
+          ...item,
+          quantity: qty,
+          price: livePricing.finalPrice,
+          oldPrice: livePricing.hasDiscount ? livePricing.oldPrice : null,
+          product: {
+            ...item.product,
+            name: freshProd.name || item.product?.name || "Producto",
+            price: Number(freshProd.price || livePricing.finalPrice),
+            oldPrice: livePricing.hasDiscount ? livePricing.oldPrice : null,
+          },
+        });
+      }
+
+      const verifiedSubtotal = verifiedItems.reduce(
+        (sum, i) => sum + Number(i.price || 0) * Number(i.quantity || 1),
+        0
+      );
+      const verifiedDiscount =
+        coupon && coupon.storeId === normalizedCheckoutId
+          ? Math.min(
+              verifiedSubtotal,
+              coupon.type === "percent"
+                ? verifiedSubtotal * ((Number(coupon.value) || 0) / 100)
+                : Number(coupon.value) || 0
+            )
+          : 0;
+      const verifiedTotal = Math.max(0, Number((verifiedSubtotal - verifiedDiscount).toFixed(2)));
+      const verifiedSavings = verifiedItems.reduce((acc, i) => {
+        const uPrice = Number(i.price || 0);
+        const crossed = Number(i.oldPrice || 0);
+        return crossed > uPrice ? acc + (crossed - uPrice) * Number(i.quantity || 1) : acc;
+      }, 0);
+
       const orderData = { 
-        ...customer, 
+        name: trimmedName,
+        phone: trimmedPhone,
         paymentId: effectivePayment.id,
         paymentMethod: effectivePayment.bankName,
-        total 
+        total: verifiedTotal
       };
-      await createOrder(orderData, normalizedCheckoutId, selectedItems, total);
+      await createOrder(orderData, normalizedCheckoutId, verifiedItems, verifiedTotal);
 
       if (coupon?.id) {
         try {
@@ -450,7 +534,7 @@ export default function CartDrawer({ onSelectProduct }) {
         }
       } 
 
-      const itemLines = selectedItems.map((i) => {
+      const itemLines = verifiedItems.map((i) => {
         const uPrice = Number(i.price ?? 0);
         const rOld = Number(i.oldPrice ?? i.product?.oldPrice ?? 0);
         const rBase = Number(i.product?.price ?? 0);
@@ -489,17 +573,17 @@ export default function CartDrawer({ onSelectProduct }) {
 ━━━━━━━━━━━━━━━━━━━━
 
 👤 *DATOS DEL CLIENTE:*
-• *Nombre:* ${customer.name}
-• *WhatsApp:* ${customer.phone}
+• *Nombre:* ${trimmedName}
+• *WhatsApp:* ${trimmedPhone}
 
 📦 *DETALLE DEL PEDIDO:*
 ${itemLines}
 
 ━━━━━━━━━━━━━━━━━━━━
-${coupon ? `🎟️ *Cupón Aplicado:* ${coupon.code} (-$${discount.toFixed(2)})\n` : ""}` +
-`${offerSavings > 0 ? `⚡ *Ahorro Total en Ofertas:* -$${offerSavings.toFixed(2)}\n` : ""}` +
-`💵 *TOTAL USD:* $${total.toFixed(2)}
-🇻🇪 *TOTAL BOLÍVARES:* Bs. ${bsPrice(total)}
+${coupon && verifiedDiscount > 0 ? `🎟️ *Cupón Aplicado:* ${coupon.code} (-$${verifiedDiscount.toFixed(2)})\n` : ""}` +
+`${verifiedSavings > 0 ? `⚡ *Ahorro Total en Ofertas:* -$${verifiedSavings.toFixed(2)}\n` : ""}` +
+`💵 *TOTAL USD:* $${verifiedTotal.toFixed(2)}
+🇻🇪 *TOTAL BOLÍVARES:* Bs. ${bsPrice(verifiedTotal)}
 ━━━━━━━━━━━━━━━━━━━━
 
 💳 *INFORMACIÓN DE PAGO:*
@@ -511,7 +595,7 @@ _Por favor, adjunte el capture o comprobante de su transferencia/pago móvil por
       const encodedMsg = encodeURIComponent(message);
       const whatsappUrl = `https://api.whatsapp.com/send?phone=${targetPhone}&text=${encodedMsg}`;
 
-      window.open(whatsappUrl, "_blank");
+      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
       
       setCoupon(null);
       setCouponCode("");
@@ -520,6 +604,8 @@ _Por favor, adjunte el capture o comprobante de su transferencia/pago móvil por
       toast.success(`¡Orden para ${storeDisplayName} procesada! Envía el mensaje de WhatsApp.`);
     } catch (e) {
       toast.error("Error al crear la orden");
+    } finally {
+      setSubmittingOrder(false);
     }
   };
 
@@ -1074,16 +1160,18 @@ _Por favor, adjunte el capture o comprobante de su transferencia/pago móvil por
                   <button 
                     type="button"
                     onClick={sendOrder}
-                    disabled={!activeStorePhone}
+                    disabled={!activeStorePhone || submittingOrder}
                     className={`w-full py-4 rounded-2xl font-black uppercase tracking-[0.2em] text-xs transition-all flex items-center justify-center gap-2 ${
-                      activeStorePhone
+                      activeStorePhone && !submittingOrder
                         ? "bg-green-500 text-white shadow-xl shadow-green-200 active:scale-95"
                         : "bg-gray-200 text-gray-500 cursor-not-allowed opacity-80"
                     }`}
                   >
-                    {activeStorePhone
-                      ? "Confirmar por WhatsApp 📲"
-                      : "Tienda sin contacto configurado 🚫"}
+                    {submittingOrder
+                      ? "Procesando pedido..."
+                      : activeStorePhone
+                        ? "Confirmar por WhatsApp 📲"
+                        : "Tienda sin contacto configurado 🚫"}
                   </button>
                   <button 
                     type="button"

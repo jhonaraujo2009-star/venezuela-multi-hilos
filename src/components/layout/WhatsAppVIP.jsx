@@ -34,7 +34,7 @@ export default function WhatsAppVIP() {
       return;
     }
     const text = encodeURIComponent(widget.message || "Hola, necesito asesoría.");
-    window.open(`https://wa.me/${cleanNumber}?text=${text}`, "_blank");
+    window.open(`https://wa.me/${cleanNumber}?text=${text}`, "_blank", "noopener,noreferrer");
   };
 
   return (
