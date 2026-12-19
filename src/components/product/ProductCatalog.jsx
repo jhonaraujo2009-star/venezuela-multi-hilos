@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "../../config/firebase";
 import ProductCard from "./ProductCard";
@@ -139,18 +139,52 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
   const [activeSubcategory, setActiveSubcategory] = useState(null);
   
   const { storeData } = useApp();
+  const catalogTopRef = useRef(null);
+  const hasMountedRef = useRef(false);
+  const storeAccentColor = storeData?.primaryColor || "#ec4899";
+
+  const scrollInstantToY = useCallback((y) => {
+    const safeY = Math.max(0, y);
+    try {
+      window.scrollTo({ top: safeY, left: 0, behavior: "instant" });
+    } catch {
+      window.scrollTo(0, safeY);
+    }
+    if (safeY === 0) {
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
+  }, []);
+
+  const scrollCatalogToStart = useCallback(
+    (toTop = false) => {
+      if (toTop) {
+        scrollInstantToY(0);
+        return;
+      }
+      const el = catalogTopRef.current;
+      if (!el) {
+        scrollInstantToY(0);
+        return;
+      }
+      const rectTop = el.getBoundingClientRect().top;
+      const rawTargetY = rectTop + window.scrollY - 92;
+      scrollInstantToY(rawTargetY < 140 ? 0 : rawTargetY);
+    },
+    [scrollInstantToY]
+  );
 
   // 🌟 HISTORIAL DEL BOTÓN ATRÁS DEL TELÉFONO POR NIVELES:
   // Nivel 1: Si está en una Colección o Filtro -> vuelve a la vista principal de Colecciones ("all")
   useBackButton(Boolean(activeFilter && activeFilter !== "all"), () => {
     onFilter("all");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollInstantToY(0);
   });
 
   // Nivel 2: Si está dentro de una Categoría (Sub-categoría) -> vuelve a las Categorías de esa Colección
   useBackButton(Boolean(activeSubcategory), () => {
     setActiveSubcategory(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollCatalogToStart(false);
   });
 
   useEffect(() => { 
@@ -161,6 +195,20 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
   useEffect(() => {
     setActiveSubcategory(null);
   }, [activeFilter]);
+
+  // 🌟 SIEMPRE POSICIONAR EL CATÁLOGO DE ARRIBA HACIA ABAJO AL ENTRAR A COLECCIÓN / SUBCATEGORÍA / FILTRO
+  useLayoutEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    const isRootCollections = !activeFilter || activeFilter === "all";
+    scrollCatalogToStart(isRootCollections);
+    const raf = requestAnimationFrame(() => {
+      scrollCatalogToStart(isRootCollections);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [activeFilter, activeSubcategory, scrollCatalogToStart]);
 
   useEffect(() => {
     if (!storeData?.id) return;
@@ -257,19 +305,19 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
 
   if (loading) {
     return (
-      <div className="px-4 pb-24 pt-4 animate-in fade-in duration-500">
+      <div className="px-3.5 sm:px-4 pb-24 pt-4 animate-in fade-in duration-500">
         <div className="flex flex-col items-center mb-6 opacity-60">
           <div className="h-6 w-48 bg-pink-100/50 rounded-full animate-pulse mb-3"></div>
           <div className="h-3 w-24 bg-gray-100 rounded-full animate-pulse"></div>
         </div>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-12">
+        <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
           {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="w-full flex flex-col gap-3">
-              <div className="w-full aspect-[4/5] bg-gray-100 rounded-[2.5rem] animate-pulse relative overflow-hidden">
+            <div key={n} className="w-full flex flex-col gap-2.5">
+              <div className="w-full aspect-[3/4] bg-gray-100 rounded-[1.75rem] sm:rounded-[2rem] animate-pulse relative overflow-hidden">
                 <div className="absolute inset-0 -translate-x-full animate-[shimmer_2s_infinite] bg-gradient-to-r from-transparent via-white/40 to-transparent"></div>
               </div>
-              <div className="h-4 w-3/4 bg-gray-100 rounded-full animate-pulse ml-2 mt-2"></div>
-              <div className="h-5 w-1/2 bg-pink-50 rounded-full animate-pulse ml-2 mt-1"></div>
+              <div className="h-3.5 w-3/4 bg-gray-100 rounded-full animate-pulse ml-1"></div>
+              <div className="h-3 w-1/2 bg-pink-50 rounded-full animate-pulse ml-1"></div>
             </div>
           ))}
         </div>
@@ -348,7 +396,7 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
 
   if (!activeFilter || activeFilter === "all") {
     return (
-      <div className="px-4 pb-24 space-y-4">
+      <div ref={catalogTopRef} className="px-3.5 sm:px-4 pb-24 space-y-4 scroll-mt-24">
         <div className="pt-2 pb-1 text-center">
           <div className="inline-flex items-center justify-center gap-2.5 mb-1">
             <span className="w-6 h-[1px] bg-gradient-to-r from-transparent to-gray-300" />
@@ -362,45 +410,99 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
           </h1>
         </div>
         
-        {/* 🌟 APLICAMOS ANIMACIÓN A LA VISTA DE COLECCIONES */}
+        {/* 🌟 GRILLA EDITORIAL DE 2 COLUMNAS PARA COLECCIONES (Estética boutique, nunca abarca todo el ancho) */}
         <motion.div 
           variants={containerVariants}
           initial="hidden"
           animate="show"
-          className="grid grid-cols-1 gap-6"
+          className="grid grid-cols-2 gap-3.5 sm:gap-4"
         >
           {displaySessions.map((session) => {
             const sessionProducts = products.filter(p => matchesSession(p, session.id));
             if (sessionProducts.length === 0) return null;
             
-            const sortedSession = [...sessionProducts].sort((a, b) => calculateProductPricing(b).baseValuation - calculateProductPricing(a).baseValuation);
-            const topSessionProduct = sortedSession.find(p => !!getProductImage(p)) || sessionProducts[0];
-            const img = getProductImage(topSessionProduct);
+            const pricedItems = sessionProducts.map((p) => ({
+              product: p,
+              pricing: calculateProductPricing(p),
+            }));
+            const sortedByValue = [...pricedItems].sort(
+              (a, b) => b.pricing.baseValuation - a.pricing.baseValuation
+            );
+            const topSessionEntry =
+              sortedByValue.find((entry) => !!getProductImage(entry.product)) || sortedByValue[0];
+            const img = getProductImage(topSessionEntry?.product);
+            const hasOffers = pricedItems.some(
+              (entry) => entry.pricing.hasDiscount || entry.pricing.isFlashOffer
+            );
+            const positivePrices = pricedItems
+              .map((entry) => Number(entry.pricing.finalPrice) || 0)
+              .filter((price) => price > 0);
+            const minPrice = positivePrices.length > 0 ? Math.min(...positivePrices) : 0;
             
             return (
               <motion.div 
                 variants={itemVariants}
                 key={session.id} 
                 onClick={() => onFilter(session.id)} 
-                className="group relative h-[420px] w-full rounded-[3rem] overflow-hidden shadow-2xl transition-all active:scale-95 cursor-pointer"
+                className="group relative aspect-[3/4] w-full rounded-[1.75rem] sm:rounded-[2rem] overflow-hidden cursor-pointer select-none bg-neutral-950 shadow-[0_14px_32px_-10px_rgba(15,23,42,0.25)] hover:shadow-[0_20px_40px_-10px_rgba(236,72,153,0.28)] ring-1 ring-black/[0.06] transition-all duration-500 active:scale-[0.97]"
               >
-                {img && (
+                {/* Borde de cristal interior sutil */}
+                <div className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-white/20 z-20" />
+
+                {/* Fotografía de portada o fondo atmosférico de lujo */}
+                {img ? (
                   <img 
                     src={img} 
                     decoding="async"
-                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" 
+                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-110" 
                     alt={session.name} 
                   />
+                ) : (
+                  <div className="absolute inset-0 bg-gradient-to-br from-rose-950 via-neutral-900 to-black flex items-center justify-center">
+                    <span className="text-6xl text-white/10 select-none">✦</span>
+                  </div>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+
+                {/* Scrim editorial multicapa para nitidez fotográfica arriba y alto contraste abajo */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/5 pointer-events-none" />
+
+                {/* Badges micro-glass superiores */}
+                <div className="absolute top-2.5 inset-x-2.5 z-10 flex items-center justify-between gap-1.5">
+                  {hasOffers ? (
+                    <span className="bg-rose-600/90 backdrop-blur-md text-[8px] font-black uppercase tracking-wider text-white px-2 py-0.5 rounded-full border border-white/20 shadow-sm truncate">
+                      🔥 Oferta
+                    </span>
+                  ) : (
+                    <span className="w-6 h-6 rounded-full bg-black/35 backdrop-blur-md border border-white/20 flex items-center justify-center text-[10px] shrink-0">
+                      <span style={{ color: storeAccentColor || "#f472b6" }}>✦</span>
+                    </span>
+                  )}
+
+                  <span className="bg-black/45 backdrop-blur-md text-white/95 text-[8.5px] font-extrabold px-2.5 py-1 rounded-full border border-white/20 tracking-wider uppercase shadow-sm shrink-0">
+                    {sessionProducts.length} {sessionProducts.length === 1 ? "pieza" : "piezas"}
+                  </span>
+                </div>
                 
-                <div className="absolute inset-0 flex flex-col items-center justify-end pb-12">
-                  <h3 className="text-3xl font-light text-white uppercase tracking-[0.2em] mb-4">
+                {/* Bloque editorial inferior */}
+                <div className="absolute inset-x-0 bottom-0 z-10 p-3 sm:p-3.5 flex flex-col items-start text-left">
+                  <span
+                    className="h-[2px] w-6 group-hover:w-10 rounded-full mb-1.5 transition-all duration-300"
+                    style={{ backgroundColor: storeAccentColor }}
+                  />
+                  <h3 className="text-[13px] sm:text-[14px] font-black text-white uppercase tracking-[0.1em] leading-[1.2] line-clamp-2 drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]">
                     {session.name}
                   </h3>
-                  <button className="text-[10px] text-white/90 font-bold uppercase tracking-[0.3em] backdrop-blur-md bg-white/10 px-8 py-2.5 rounded-full border border-white/20">
-                    Explorar
-                  </button>
+                  {minPrice > 0 && (
+                    <span className="text-[9.5px] font-semibold text-white/75 tracking-wide mt-0.5">
+                      Desde ${minPrice.toFixed(2)}
+                    </span>
+                  )}
+                  <div className="mt-2.5 w-full py-1.5 px-3 rounded-full bg-white/15 group-hover:bg-white backdrop-blur-md border border-white/25 flex items-center justify-between text-[8.5px] font-black uppercase tracking-[0.22em] text-white group-hover:text-gray-950 transition-all duration-300">
+                    <span>Explorar</span>
+                    <span className="text-[11px] leading-none transform group-hover:translate-x-0.5 transition-transform">
+                      →
+                    </span>
+                  </div>
                 </div>
               </motion.div>
             );
@@ -422,7 +524,7 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
     const sessionName = displaySessions.find(s => s.id === activeFilter)?.name || 'Colección';
     
     return (
-      <div className="px-4 pb-24">
+      <div ref={catalogTopRef} className="px-4 pb-24 scroll-mt-24">
         {/* 🌟 HEADER PREMIUM DE SUB-CATEGORÍAS */}
         <motion.div 
           initial={{ opacity: 0, y: -10 }}
@@ -539,7 +641,7 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
   }
 
   return (
-    <div className="px-4 pb-24">
+    <div ref={catalogTopRef} className="px-4 pb-24 scroll-mt-24">
       <div className="flex flex-col items-center py-5">
         <h2 className="text-xl sm:text-2xl font-light tracking-[0.2em] text-gray-900 uppercase text-center flex items-center gap-2">
           {isTopTen ? "🏆 Ranking Top 10" : 
@@ -563,8 +665,8 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
         </button>
       </div>
 
-      {/* 🌟 AnimatePresence permite animar elementos cuando son eliminados del DOM */}
-      <AnimatePresence mode="wait"> 
+      {/* 🌟 AnimatePresence popLayout evita mantener altura vieja durante el reset de scroll */}
+      <AnimatePresence mode="popLayout"> 
         {filtered.length === 0 ? (
           <motion.div 
             key="empty-state"

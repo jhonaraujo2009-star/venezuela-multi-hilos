@@ -50,7 +50,7 @@ export const playOrderChime = () => {
  * Hook para escuchar pedidos entrantes en tiempo real y disparar notificaciones Push,
  * vibración y sonido en el teléfono del administrador.
  */
-export function useOrderNotifications(storeId, onNavigate) {
+export function useOrderNotifications(storeId, onNavigate, storeIcon = "/logo192.png") {
   const [permission, setPermission] = useState(
     typeof window !== "undefined" && "Notification" in window
       ? Notification.permission
@@ -61,6 +61,8 @@ export function useOrderNotifications(storeId, onNavigate) {
   const isInitialLoadRef = useRef(true);
   const onNavigateRef = useRef(onNavigate);
   onNavigateRef.current = onNavigate;
+  const storeIconRef = useRef(storeIcon);
+  storeIconRef.current = storeIcon || "/logo192.png";
 
   // Solicitar permiso oficial del sistema
   const requestPermission = useCallback(async () => {
@@ -143,8 +145,8 @@ export function useOrderNotifications(storeId, onNavigate) {
                 navigator.serviceWorker.ready.then((reg) => {
                   reg.showNotification(title, {
                     body,
-                    icon: "/logo192.png",
-                    badge: "/logo192.png",
+                    icon: storeIconRef.current,
+                    badge: storeIconRef.current,
                     vibrate: [200, 100, 200],
                     tag: `order-${change.doc.id}`,
                     data: { url: `/${storeId}/admin/inbox` }
@@ -154,7 +156,7 @@ export function useOrderNotifications(storeId, onNavigate) {
                 try {
                   const notif = new Notification(title, {
                     body,
-                    icon: "/logo192.png"
+                    icon: storeIconRef.current
                   });
                   notif.onclick = () => {
                     window.focus();

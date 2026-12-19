@@ -10,15 +10,16 @@ export default defineConfig({
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
-        cleanupOutdatedCaches: true
+        cleanupOutdatedCaches: true,
+        navigateFallbackDenylist: [/^\/api\//]
       },
       devOptions: {
         enabled: false
       },
       manifest: {
-        name: 'Luckathys Shop',
-        short_name: 'Luckathys',
-        description: 'La mejor tienda de moda',
+        name: 'Venezuela Multi Hilos',
+        short_name: 'MultiTienda',
+        description: 'Descubre tiendas y productos exclusivos en Venezuela Multi Hilos.',
         theme_color: '#ffffff',
         background_color: '#ffffff',
         display: 'standalone',

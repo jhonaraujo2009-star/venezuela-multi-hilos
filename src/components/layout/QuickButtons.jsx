@@ -1,7 +1,7 @@
 import { useApp } from "../../context/AppContext";
 
 export default function QuickButtons({ onFilter, activeFilter = "all", compact = false }) {
-  const { settings, storeData } = useApp();
+  const { storeData } = useApp();
   
   const defaultButtons = [
     { id: 'cat', label: 'Catálogo', icon: '🛍️', filter: 'all' },
@@ -10,12 +10,12 @@ export default function QuickButtons({ onFilter, activeFilter = "all", compact =
     { id: 'new', label: 'Lo Último', icon: '✨', filter: 'new' }
   ];
 
-  const currentButtons = storeData?.quickButtons || settings?.quickButtons;
+  const currentButtons = storeData?.quickButtons;
   const savedButtons = Array.isArray(currentButtons) ? currentButtons.filter(Boolean) : [];
   
   const isValid = savedButtons.some(b => b?.filter === 'top') && savedButtons.some(b => b?.filter === 'new');
   const buttons = isValid ? savedButtons : defaultButtons;
-  const primaryColor = storeData?.primaryColor || settings?.primaryColor || "#ec4899";
+  const primaryColor = storeData?.primaryColor || "#ec4899";
 
   return (
     <div className={`flex flex-col gap-1.5 w-full ${compact ? "" : "max-w-md mx-auto px-4 pb-3"}`}>

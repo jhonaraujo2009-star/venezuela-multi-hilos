@@ -1,10 +1,10 @@
 import { useApp } from "../../context/AppContext";
 
 export default function AnnouncementBar() {
-  const { settings, storeData } = useApp(); // 🌟 Agregamos storeData
+  const { storeData } = useApp();
 
-  // 🌟 MAGIA: Leemos el texto de la tienda actual, si no tiene, usamos el global
-  const text = storeData?.announcementText ?? settings.announcementText;
+  // 🔒 AISLAMIENTO ESTRICTO: Mostrar únicamente el cintillo configurado por esta tienda
+  const text = storeData?.announcementText || "";
 
   if (!text) return null;
 

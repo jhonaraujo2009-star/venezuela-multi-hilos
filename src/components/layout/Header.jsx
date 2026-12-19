@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import { collection, query, where, getDocs, doc, onSnapshot } from "firebase/firestore";
 import { db } from "../../config/firebase";
 import { useCart } from "../../context/CartContext";
@@ -8,6 +8,7 @@ import { useApp } from "../../context/AppContext";
 import { useBackButton } from "../../hooks/useBackButton";
 import { isSuperAdmin } from "../../config/constants"; 
 import { calculateProductPricing } from "../../utils/pricing";
+import { buildStoreShareUrl } from "../../utils/storeLogo";
 import toast from "react-hot-toast";
 
 export default function Header({ onProductClick, onFilter }) {
@@ -24,6 +25,11 @@ export default function Header({ onProductClick, onFilter }) {
   
   const { storeData } = useApp(); 
   const navigate = useNavigate();
+  const location = useLocation();
+  const pathStoreId = decodeURIComponent(location.pathname.split("/").filter(Boolean)[0] || "").trim().toLowerCase();
+  const isStoreVerifiedInPath = Boolean(
+    storeData?.id && pathStoreId && storeData.id.trim().toLowerCase() === pathStoreId
+  );
 
   // 🌟 Cerrar buscador de pantalla completa al presionar el botón Atrás del teléfono
   useBackButton(searchOpen, () => {
@@ -291,14 +297,14 @@ export default function Header({ onProductClick, onFilter }) {
               )}
             </button>
 
-            {/* 🌟 BOTÓN DE COMPARTIR PERFIL DIRECTO EN HEADER 🌟 */}
-            {storeData?.id && (
+            {/* 🌟 BOTÓN DE COMPARTIR PERFIL DIRECTO EN HEADER (Aislado a la tienda actual) 🌟 */}
+            {isStoreVerifiedInPath && (
               <button 
                 onClick={async () => {
                   const shareData = {
-                    title: `¡Visita ${storeData.nombre || "mi tienda"}!`,
-                    text: storeData.heroDescription || `Te invito a ver mi catálogo interactivo en línea.`,
-                    url: `${window.location.origin}/api/store-og?storeId=${storeData.id}`
+                    title: `¡Visita ${storeData.nombre || "nuestra tienda"}!`,
+                    text: storeData.heroDescription || `Explora el catálogo oficial de ${storeData.nombre || "nuestra tienda"}.`,
+                    url: buildStoreShareUrl({ storeId: storeData.id, store: storeData })
                   };
                   
                   try {
@@ -313,7 +319,7 @@ export default function Header({ onProductClick, onFilter }) {
                   }
                 }}
                 className="p-2 sm:p-2.5 rounded-full hover:bg-pink-50 hover:text-pink-500 transition-colors active:scale-90 text-gray-800 relative group"
-                title="Compartir Mi Tienda"
+                title="Compartir Tienda"
               >
                 <svg className="w-5 h-5 sm:w-[22px] sm:h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />

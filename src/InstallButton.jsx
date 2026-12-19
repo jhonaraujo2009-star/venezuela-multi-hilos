@@ -1,5 +1,15 @@
 import { useState, useEffect } from "react";
 import { useApp } from "./context/AppContext";
+import { getStoreAppIcon } from "./utils/storeLogo";
+
+function resolveAbsoluteIconUrl(iconUrl) {
+  if (!iconUrl) return "";
+  if (/^https?:\/\//i.test(iconUrl)) return iconUrl;
+  if (typeof window !== "undefined" && iconUrl.startsWith("/")) {
+    return `${window.location.origin}${iconUrl}`;
+  }
+  return iconUrl;
+}
 
 export default function InstallButton() {
   const { storeData } = useApp();
@@ -7,10 +17,24 @@ export default function InstallButton() {
   const [isInstallable, setIsInstallable] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
 
+  const icon192 = getStoreAppIcon(storeData, 192);
+  const icon512 = getStoreAppIcon(storeData, 512);
+
   useEffect(() => {
     let manifestURL = null;
+    const defaultManifestHref = "/manifest.webmanifest";
 
-    // 🌟 1. MAGIA AVANZADA: GENERAMOS EL INSTALADOR DINÁMICO 🌟
+    const ensureManifestLink = () => {
+      let linkTag = document.querySelector('link[rel="manifest"]');
+      if (!linkTag) {
+        linkTag = document.createElement('link');
+        linkTag.rel = 'manifest';
+        document.head.appendChild(linkTag);
+      }
+      return linkTag;
+    };
+
+    // 🌟 1. MAGIA AVANZADA: GENERAMOS EL INSTALADOR DINÁMICO AISLADO POR TIENDA 🌟
     if (storeData?.id) {
       const manifest = {
         name: storeData.nombre || "Mi Tienda",
@@ -22,12 +46,12 @@ export default function InstallButton() {
         theme_color: storeData.primaryColor || "#ec4899",
         icons: [
           {
-            src: storeData.appLogos?.icon192 || "https://cdn-icons-png.flaticon.com/512/3144/3144456.png",
+            src: resolveAbsoluteIconUrl(icon192),
             sizes: "192x192",
             type: "image/png"
           },
           {
-            src: storeData.appLogos?.icon512 || "https://cdn-icons-png.flaticon.com/512/3144/3144456.png",
+            src: resolveAbsoluteIconUrl(icon512),
             sizes: "512x512",
             type: "image/png"
           }
@@ -40,13 +64,11 @@ export default function InstallButton() {
       manifestURL = URL.createObjectURL(blob);
 
       // Le inyectamos el archivo virtual a la página para que el celular lo lea
-      let linkTag = document.querySelector('link[rel="manifest"]');
-      if (!linkTag) {
-        linkTag = document.createElement('link');
-        linkTag.rel = 'manifest';
-        document.head.appendChild(linkTag);
-      }
+      const linkTag = ensureManifestLink();
       linkTag.href = manifestURL;
+    } else {
+      const linkTag = document.querySelector('link[rel="manifest"]');
+      if (linkTag) linkTag.href = defaultManifestHref;
     }
 
     // 🌟 2. CAPTURAMOS EL AVISO DEL CELULAR PARA INSTALAR 🌟
@@ -72,10 +94,12 @@ export default function InstallButton() {
 
     return () => {
       if (manifestURL) URL.revokeObjectURL(manifestURL);
+      const linkTag = document.querySelector('link[rel="manifest"]');
+      if (linkTag) linkTag.href = defaultManifestHref;
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
     };
-  }, [storeData]);
+  }, [storeData?.id, storeData?.nombre, storeData?.primaryColor, icon192, icon512]);
 
   const handleInstall = async () => {
     if (!deferredPrompt) return;
@@ -101,8 +125,8 @@ export default function InstallButton() {
       <div className="bg-white/95 backdrop-blur-2xl p-4 rounded-[2rem] shadow-[0_20px_60px_rgba(0,0,0,0.15)] border border-white flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
            <img 
-              src={storeData.appLogos?.icon192 || "https://cdn-icons-png.flaticon.com/512/3144/3144456.png"} 
-              alt="App Icon" 
+              src={icon192} 
+              alt={`App Icon ${storeData.nombre || ""}`} 
               className="w-12 h-12 rounded-2xl object-cover shadow-sm" 
            />
            <div>

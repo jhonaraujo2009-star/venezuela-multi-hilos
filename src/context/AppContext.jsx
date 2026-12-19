@@ -10,16 +10,16 @@ const DEFAULT_SETTINGS = {
   whatsappNumber: "",
   freeShippingGoal: 50,
   primaryColor: "#ec4899",
-  announcementText: "🚚 Envíos gratis por MRW a partir de $50",
+  announcementText: "",
   profileImage: "",
-  heroTitle: "Moda & Belleza ✨",
-  heroDescription: "Descubre nuestra colección exclusiva de ropa y maquillaje.",
+  heroTitle: "",
+  heroDescription: "",
   socialLinks: { instagram: "", tiktok: "", facebook: "", twitter: "" },
   quickButtons: [
     { id: "1", label: "Catálogo", icon: "🛍️", filter: "all" },
     { id: "2", label: "Ofertas", icon: "🔥", filter: "ofertas" },
-    { id: "3", label: "Ropa", icon: "👗", filter: "ropa" },
-    { id: "4", label: "Maquillaje", icon: "💄", filter: "maquillaje" },
+    { id: "3", label: "Top Ventas", icon: "🏆", filter: "top" },
+    { id: "4", label: "Lo Último", icon: "✨", filter: "new" },
   ],
   legalText: "Todos los precios están expresados en dólares americanos (USD).",
 };
@@ -47,12 +47,35 @@ export function AppProvider({ children }) {
       (snap) => {
         if (snap.exists()) {
           const rawConfig = snap.data() || {};
-          // 🔒 AISLAMIENTO MULTI-INQUILINO: Nunca permitir que un teléfono o WhatsApp global contamine el estado
-          const { whatsappNumber: _ignoredPhone, whatsappWidget: _ignoredWidget, phone: _ignoredTel, ...safeGlobalSettings } = rawConfig;
+          // 🔒 AISLAMIENTO MULTI-INQUILINO: Nunca permitir que datos visuales o de contacto de una tienda heredada contaminen otras tiendas
+          const {
+            whatsappNumber: _ignoredPhone,
+            whatsappWidget: _ignoredWidget,
+            phone: _ignoredTel,
+            telefono: _ignoredTelefono,
+            profileImage: _ignoredProfileImage,
+            logo: _ignoredLogo,
+            appLogos: _ignoredAppLogos,
+            heroTitle: _ignoredHeroTitle,
+            heroDescription: _ignoredHeroDescription,
+            announcementText: _ignoredAnnouncement,
+            primaryColor: _ignoredPrimaryColor,
+            quickButtons: _ignoredQuickButtons,
+            socialLinks: _ignoredSocialLinks,
+            customIcons: _ignoredCustomIcons,
+            shippingLogos: _ignoredShippingLogos,
+            legalText: _ignoredLegalText,
+            ...safeGlobalSettings
+          } = rawConfig;
           setSettings((prev) => ({
             ...prev,
             ...safeGlobalSettings,
             whatsappNumber: "",
+            profileImage: "",
+            heroTitle: "",
+            heroDescription: "",
+            announcementText: "",
+            primaryColor: "#ec4899",
           }));
         }
       },
@@ -142,9 +165,9 @@ export function AppProvider({ children }) {
   }, [location.pathname, navigate]);
 
   useEffect(() => {
-    const activeColor = storeData?.primaryColor || settings.primaryColor || "#ec4899";
+    const activeColor = storeData?.primaryColor || "#ec4899";
     document.documentElement.style.setProperty("--primary", activeColor);
-  }, [settings.primaryColor, storeData?.primaryColor]);
+  }, [storeData?.primaryColor]);
 
   const bsPrice = (usdPrice) => {
     const rate = Number(storeData?.exchangeRate || settings?.exchangeRate || 36.5);

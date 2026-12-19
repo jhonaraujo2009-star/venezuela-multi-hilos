@@ -21,6 +21,7 @@ import AdminPOS from "../components/admin/AdminPOS"; // 🌟 Importamos el nuevo
 import AdminSalesHistory from "../components/admin/AdminSalesHistory"; // 🌟 Importamos el nuevo Historial de Ventas
 import AdminSecurity from "../components/admin/AdminSecurity"; // 🌟 Nueva sección de Seguridad
 import { useOrderNotifications } from "../hooks/useOrderNotifications"; // 🌟 Notificaciones push en móvil
+import { getStoreAppIcon } from "../utils/storeLogo";
 
 export default function AdminPage() {
   const { logout, user, hasValidStoreSession } = useAuth();
@@ -54,9 +55,11 @@ export default function AdminPage() {
   }, [storeId, storeData, navigate, isActualStoreOwner]);
 
   // 🌟 NOTIFICACIONES PUSH EN EL TELÉFONO PARA PEDIDOS ENTRANTES (Llamado incondicionalmente respetando Reglas de Hooks de React)
+  const storeNotificationIcon = getStoreAppIcon(storeData, 192);
   const { permission, requestPermission, pendingCount } = useOrderNotifications(
     isActualStoreOwner ? storeId : "",
-    (targetPath) => navigate(targetPath)
+    (targetPath) => navigate(targetPath),
+    storeNotificationIcon
   );
 
   // 🔒 Defensa en profundidad: si no posee sesión válida o propiedad de esta tienda, redirigir a su login

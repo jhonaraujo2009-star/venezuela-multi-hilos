@@ -11,7 +11,25 @@
     }
   ],
   "rewrites": [
-    { "source": "/api/store-og", "destination": "/api/store-og" },
+    { "source": "/api/:path*", "destination": "/api/:path*" },
+    { "source": "/", "destination": "/index.html" },
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/admin", "destination": "/index.html" },
+    { "source": "/super-admin", "destination": "/index.html" },
+    { "source": "/registro-vendedor", "destination": "/index.html" },
+    { "source": "/search", "destination": "/index.html" },
+    { "source": "/ofertas", "destination": "/index.html" },
+    {
+      "source": "/:storeId([a-zA-Z0-9_-]+)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Ww]hats[Aa]pp|facebookexternalhit|[Ff]acebot|[Tt]witterbot|[Tt]elegram[Bb]ot|[Dd]iscordbot|[Ll]inked[Ii]n[Bb]ot|[Ss]lackbot|[Pp]interest|[Ee]mbedly|[Ii]framely|[Ss]napchat|[Aa]pplebot).*"
+        }
+      ],
+      "destination": "/api/store-og?storeId=:storeId"
+    },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

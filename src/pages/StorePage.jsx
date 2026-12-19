@@ -18,6 +18,7 @@ import { useCart } from "../context/CartContext";
 import { useApp } from "../context/AppContext";
 import { useAuth } from "../context/AuthContext";
 import { isSuperAdmin } from "../config/constants";
+import { getStoreOgImage } from "../utils/storeLogo";
 import { AnimatePresence } from "framer-motion";
 
 export default function StorePage() {
@@ -128,29 +129,65 @@ export default function StorePage() {
     }
   }, [searchParams, storeData?.id, setSearchParams]);
 
-  // 🌟 MAGIA: SEO DE WHATSAPP Y REDES SOCIALES (TARJETAS VISUALES)
+  // 🌟 MAGIA: SEO DE WHATSAPP, REDES SOCIALES E ÍCONO NATIVO AISLADO POR TIENDA
   useEffect(() => {
-    if (storeData) {
-      document.title = storeData.nombre || "Tienda Online";
-      
-      const setMetaTag = (property, content) => {
-        let el = document.querySelector(`meta[property="${property}"]`) || document.querySelector(`meta[name="${property}"]`);
-        if (!el) {
-          el = document.createElement('meta');
-          el.setAttribute(property.includes(':') ? 'property' : 'name', property);
-          document.head.appendChild(el);
-        }
-        el.setAttribute('content', content);
-      };
-      
-      // Etiquetas reforzadas para que WhatsApp arme la tarjeta perfecta
-      setMetaTag('og:type', "website");
-      setMetaTag('og:url', window.location.href);
-      setMetaTag('og:title', storeData.heroTitle || storeData.nombre || "Nuestra Tienda");
-      setMetaTag('og:description', storeData.heroDescription || "Descubre nuestro catálogo de productos exclusivos.");
-      setMetaTag('og:image', storeData.profileImage || storeData.appLogos?.icon512 || "");
-    }
-  }, [storeData]);
+    if (!storeData?.id || storeData.id.trim().toLowerCase() !== normalizedStoreId) return;
+
+    const setMetaTag = (property, content) => {
+      let el = document.querySelector(`meta[property="${property}"]`) || document.querySelector(`meta[name="${property}"]`);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(property.includes(':') ? 'property' : 'name', property);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    const setLinkTag = (rel, href) => {
+      let el = document.querySelector(`link[rel="${rel}"]`);
+      if (!el) {
+        el = document.createElement('link');
+        el.rel = rel;
+        document.head.appendChild(el);
+      }
+      el.href = href;
+    };
+
+    const storeDisplayName = storeData.nombre || storeData.heroTitle || "Tienda Online";
+    const storeDesc = storeData.heroDescription || "Descubre nuestro catálogo de productos exclusivos.";
+    const storeOgImg = getStoreOgImage(storeData);
+
+    document.title = storeDisplayName;
+
+    // Etiquetas reforzadas para WhatsApp, redes sociales y hoja nativa de compartir
+    setMetaTag('og:type', "website");
+    setMetaTag('og:site_name', storeDisplayName);
+    setMetaTag('og:url', window.location.href);
+    setMetaTag('og:title', storeDisplayName);
+    setMetaTag('og:description', storeDesc);
+    setMetaTag('og:image', storeOgImg);
+    setMetaTag('twitter:title', storeDisplayName);
+    setMetaTag('twitter:description', storeDesc);
+    setMetaTag('twitter:image', storeOgImg);
+
+    // Ícono dinámico de pestaña y Share Sheet móvil (evita mostrar el logo de otra tienda)
+    setLinkTag('icon', storeOgImg);
+    setLinkTag('apple-touch-icon', storeOgImg);
+
+    return () => {
+      const defaultOgImg = `${window.location.origin}/logo512.png`;
+      document.title = "✨ Venezuela Multi Hilos";
+      setMetaTag('og:site_name', "Venezuela Multi Hilos");
+      setMetaTag('og:title', "✨ Venezuela Multi Hilos");
+      setMetaTag('og:description', "Descubre tiendas y productos exclusivos.");
+      setMetaTag('og:image', defaultOgImg);
+      setMetaTag('twitter:title', "✨ Venezuela Multi Hilos");
+      setMetaTag('twitter:description', "Descubre tiendas y productos exclusivos.");
+      setMetaTag('twitter:image', defaultOgImg);
+      setLinkTag('icon', "/vite.svg");
+      setLinkTag('apple-touch-icon', "/logo192.png");
+    };
+  }, [storeData, normalizedStoreId]);
 
   // 🌟 LÓGICA DE RECORTE DEL NOMBRE DE TIENDA (< 30 caracteres)
   const rawStoreName = String(storeData?.nombre || storeData?.id || "Mi Tienda");

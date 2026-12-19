@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { doc, updateDoc, increment, setDoc, onSnapshot, collection, query, where, limit, getDocs } from "firebase/firestore";
 import { db } from "../../config/firebase";
@@ -7,6 +7,7 @@ import { useCart } from "../../context/CartContext";
 import { useBackButton } from "../../hooks/useBackButton";
 import { calculateProductPricing } from "../../utils/pricing";
 import { normalizeImageUrl } from "../../utils/imageNormalizer";
+import { buildStoreShareUrl } from "../../utils/storeLogo";
 import toast from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -39,6 +40,29 @@ export default function ProductModal({ product, onClose }) {
   const likedKey = `userLikes_${activeStoreId}`;
 
   const relatedScrollRef = useRef(null);
+  const modalScrollRef = useRef(null);
+
+  // Bloquear scroll del fondo mientras el modal de producto está abierto
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow || "";
+    };
+  }, []);
+
+  // Siempre mostrar el producto desde el principio (arriba hacia abajo)
+  useLayoutEffect(() => {
+    if (modalScrollRef.current) {
+      modalScrollRef.current.scrollTop = 0;
+    }
+    const raf = requestAnimationFrame(() => {
+      if (modalScrollRef.current) {
+        modalScrollRef.current.scrollTop = 0;
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [currentProduct?.id]);
 
   const [hasLiked, setHasLiked] = useState(() => {
     try {
@@ -92,7 +116,8 @@ export default function ProductModal({ product, onClose }) {
     } catch (e) {
       setHasLiked(false);
     }
-    document.getElementById('modalScrollArea')?.scrollTo(0,0);
+    if (modalScrollRef.current) modalScrollRef.current.scrollTop = 0;
+    document.getElementById('modalScrollArea')?.scrollTo({ top: 0, behavior: 'instant' });
   }, [product?.id, product?.selectedImageIndex, likedKey]);
 
   // 🌟 ESCUCHADOR EN TIEMPO REAL DESDE FIRESTORE: ACTUALIZA STOCK Y VARIANTES DE LA BD
@@ -316,12 +341,16 @@ export default function ProductModal({ product, onClose }) {
   };
 
   const handleShareWhatsApp = () => {
-    const targetStoreId = storeData?.id || currentProduct?.storeId || '';
-    const targetStoreName = storeData?.nombre || currentProduct?.storeName || 'la tienda';
+    const targetStoreId = String(currentProduct?.storeId || storeData?.id || "").trim().toLowerCase();
+    const matchedStore =
+      storeData?.id && storeData.id.trim().toLowerCase() === targetStoreId ? storeData : null;
+    const targetStoreName = matchedStore?.nombre || currentProduct?.storeName || "la tienda";
     const text = `¡Mira lo que encontré en ${targetStoreName}! 😍\n*${currentProduct?.name}* por solo *$${finalPrice.toFixed(2)}*\n\nMíralo aquí:`;
-    const url = currentProduct?.id
-      ? `${window.location.origin}/api/store-og?storeId=${targetStoreId}&product=${encodeURIComponent(currentProduct.id)}`
-      : `${window.location.origin}/api/store-og?storeId=${targetStoreId}`; 
+    const url = buildStoreShareUrl({
+      storeId: targetStoreId,
+      store: matchedStore,
+      productId: currentProduct?.id || null,
+    });
     const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text + "\n" + url)}`;
     window.open(whatsappUrl, '_blank');
   };
@@ -399,7 +428,7 @@ export default function ProductModal({ product, onClose }) {
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>
 
-        <div id="modalScrollArea" className="flex-1 overflow-y-auto scrollbar-hide pb-32">
+        <div ref={modalScrollRef} id="modalScrollArea" className="flex-1 overflow-y-auto scrollbar-hide pb-32">
           <div className="flex flex-col md:flex-row">
             
             {/* 🌟 GALERÍA CON ESTILO INSTAGRAM DE ALTO CONTRASTE 🌟 */}
@@ -804,7 +833,7 @@ export default function ProductModal({ product, onClose }) {
                               } catch (e) {
                                 setHasLiked(false);
                               }
-                              document.getElementById('modalScrollArea')?.scrollTo(0, 0);
+                              if (modalScrollRef.current) modalScrollRef.current.scrollTop = 0;
                             }} 
                             className="w-[calc(33.333%-10px)] min-w-[96px] flex-shrink-0 text-left group active:scale-95 transition-transform snap-start block"
                           >

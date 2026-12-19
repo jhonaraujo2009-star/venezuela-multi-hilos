@@ -1,18 +1,18 @@
 import { useApp } from "../../context/AppContext";
-import { normalizeImageUrl } from "../../utils/imageNormalizer";
+import { getStoreLogo } from "../../utils/storeLogo";
 import VerifiedBadge from "../shared/VerifiedBadge";
 import QuickButtons from "./QuickButtons";
 
 export default function HeroBanner({ activeFilter, onFilter }) {
-  const { settings, storeData } = useApp();
+  const { storeData } = useApp();
 
-  const rawProfileImage = storeData?.profileImage || settings.profileImage;
-  const profileImage = normalizeImageUrl(rawProfileImage);
-  const rawTitle = storeData?.nombre || storeData?.heroTitle || settings.heroTitle || "Mi Tienda";
+  // 🔒 AISLAMIENTO ESTRICTO: El logo, nombre, descripción y color pertenecen únicamente a esta tienda
+  const profileImage = getStoreLogo(storeData);
+  const rawTitle = storeData?.nombre || storeData?.heroTitle || "Mi Tienda";
   const heroTitle = rawTitle.length > 30 ? rawTitle.substring(0, 30) + "..." : rawTitle;
-  const heroDescription = storeData?.heroDescription || settings.heroDescription;
+  const heroDescription = storeData?.heroDescription || "";
   
-  const primaryColor = storeData?.primaryColor || settings.primaryColor || "#ec4899";
+  const primaryColor = storeData?.primaryColor || "#ec4899";
   const isVerified = storeData?.verification?.status === "verified";
   // 🔒 AISLAMIENTO ESTRICTO: Leer visitas única y exclusivamente del documento de esta tienda
   const storeVisits = storeData?.id ? Math.max(0, Math.floor(Number(storeData.visits) || 0)) : 0;

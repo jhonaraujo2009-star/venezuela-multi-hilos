@@ -13,6 +13,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import VerifiedBadge from "../components/shared/VerifiedBadge";
 import { calculateProductPricing, prepareProductForCart } from "../utils/pricing";
 import { normalizeImageUrl } from "../utils/imageNormalizer";
+import { getStoreLogo } from "../utils/storeLogo";
 import { isSuperAdmin } from "../config/constants";
 
 // ============================================================================
@@ -796,12 +797,26 @@ export default function HomePage() {
       setSelectedCategory(null);
     } else {
       setSelectedCategory(cat);
-      const target = document.getElementById("seccion-catalogo");
-      if (target) {
-        target.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
     }
   };
+
+  // Esperar a que React actualice el DOM (desmonte Tiendas Oficiales) antes de desplazar al inicio del catálogo
+  useEffect(() => {
+    if (!selectedCategory) return;
+    const raf = requestAnimationFrame(() => {
+      const target = document.getElementById("seccion-catalogo");
+      if (target) {
+        const rectTop = target.getBoundingClientRect().top;
+        const targetY = Math.max(0, rectTop + window.scrollY - 96);
+        try {
+          window.scrollTo({ top: targetY, behavior: "instant" });
+        } catch {
+          window.scrollTo(0, targetY);
+        }
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [selectedCategory]);
 
   // Productos filtrados y ordenados en el catálogo principal
   const displayedProducts = useMemo(() => {
@@ -1607,7 +1622,7 @@ export default function HomePage() {
                     "from-emerald-500/15 via-teal-500/10 to-cyan-500/10",
                   ];
                   const prodCount = storeProductCounts[store.id] || store.total_productos || 0;
-                  const storeAvatar = normalizeImageUrl(store.appLogos?.icon192 || store.profileImage);
+                  const storeAvatar = getStoreLogo(store);
 
                   return (
                     <button
@@ -2098,7 +2113,7 @@ export default function HomePage() {
                       .includes(storeSearchQuery.toLowerCase())
                   )
                   .map((store) => {
-                    const avatar = normalizeImageUrl(store.appLogos?.icon192 || store.profileImage);
+                    const avatar = getStoreLogo(store);
                     const count = storeProductCounts[store.id] || store.total_productos || 0;
                     return (
                       <button
