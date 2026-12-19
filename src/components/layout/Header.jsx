@@ -8,12 +8,12 @@ import { useApp } from "../../context/AppContext";
 import { useBackButton } from "../../hooks/useBackButton";
 import { isSuperAdmin } from "../../config/constants"; 
 import { calculateProductPricing } from "../../utils/pricing";
-import { buildStoreShareUrl } from "../../utils/storeLogo";
-import toast from "react-hot-toast";
+import ShareStoreModal from "./ShareStoreModal";
 
 export default function Header({ onProductClick, onFilter }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [sessions, setSessions] = useState([]);
@@ -30,6 +30,11 @@ export default function Header({ onProductClick, onFilter }) {
   const isStoreVerifiedInPath = Boolean(
     storeData?.id && pathStoreId && storeData.id.trim().toLowerCase() === pathStoreId
   );
+
+  // Cerrar modal de compartir si cambia la ruta / tienda
+  useEffect(() => {
+    setShareOpen(false);
+  }, [location.pathname]);
 
   // 🌟 Cerrar buscador de pantalla completa al presionar el botón Atrás del teléfono
   useBackButton(searchOpen, () => {
@@ -297,27 +302,11 @@ export default function Header({ onProductClick, onFilter }) {
               )}
             </button>
 
-            {/* 🌟 BOTÓN DE COMPARTIR PERFIL DIRECTO EN HEADER (Aislado a la tienda actual) 🌟 */}
+            {/* 🌟 BOTÓN DE COMPARTIR PERFIL DIRECTO EN HEADER (Abre modal exclusivo de esta tienda) 🌟 */}
             {isStoreVerifiedInPath && (
               <button 
-                onClick={async () => {
-                  const shareData = {
-                    title: `¡Visita ${storeData.nombre || "nuestra tienda"}!`,
-                    text: storeData.heroDescription || `Explora el catálogo oficial de ${storeData.nombre || "nuestra tienda"}.`,
-                    url: buildStoreShareUrl({ storeId: storeData.id, store: storeData })
-                  };
-                  
-                  try {
-                    if (navigator.share) {
-                      await navigator.share(shareData);
-                    } else {
-                      await navigator.clipboard.writeText(shareData.url);
-                      toast.success("¡Enlace copiado al portapapeles! 🔗");
-                    }
-                  } catch (err) {
-                    console.log("Compartir cancelado o error:", err);
-                  }
-                }}
+                type="button"
+                onClick={() => setShareOpen(true)}
                 className="p-2 sm:p-2.5 rounded-full hover:bg-pink-50 hover:text-pink-500 transition-colors active:scale-90 text-gray-800 relative group"
                 title="Compartir Tienda"
               >
@@ -402,6 +391,15 @@ export default function Header({ onProductClick, onFilter }) {
           </div>
         </div>
       </header>
+
+      {isStoreVerifiedInPath && (
+        <ShareStoreModal
+          key={storeData.id}
+          isOpen={shareOpen}
+          onClose={() => setShareOpen(false)}
+          storeData={storeData}
+        />
+      )}
     </>
   );
 }

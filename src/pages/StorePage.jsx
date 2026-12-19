@@ -129,7 +129,9 @@ export default function StorePage() {
     }
   }, [searchParams, storeData?.id, setSearchParams]);
 
-  // 🌟 MAGIA: SEO DE WHATSAPP, REDES SOCIALES E ÍCONO NATIVO AISLADO POR TIENDA
+  // 🌟 MAGIA: SEO DE WHATSAPP Y REDES SOCIALES AISLADO POR TIENDA
+  // Nota: NO modificamos <link rel="icon"> ni <link rel="apple-touch-icon"> para evitar que
+  // Chrome en móvil guarde en caché el logo de una tienda y lo muestre al compartir otra tienda del mismo dominio.
   useEffect(() => {
     if (!storeData?.id || storeData.id.trim().toLowerCase() !== normalizedStoreId) return;
 
@@ -143,23 +145,13 @@ export default function StorePage() {
       el.setAttribute('content', content);
     };
 
-    const setLinkTag = (rel, href) => {
-      let el = document.querySelector(`link[rel="${rel}"]`);
-      if (!el) {
-        el = document.createElement('link');
-        el.rel = rel;
-        document.head.appendChild(el);
-      }
-      el.href = href;
-    };
-
     const storeDisplayName = storeData.nombre || storeData.heroTitle || "Tienda Online";
     const storeDesc = storeData.heroDescription || "Descubre nuestro catálogo de productos exclusivos.";
     const storeOgImg = getStoreOgImage(storeData);
 
     document.title = storeDisplayName;
 
-    // Etiquetas reforzadas para WhatsApp, redes sociales y hoja nativa de compartir
+    // Etiquetas reforzadas para WhatsApp y redes sociales
     setMetaTag('og:type', "website");
     setMetaTag('og:site_name', storeDisplayName);
     setMetaTag('og:url', window.location.href);
@@ -169,10 +161,6 @@ export default function StorePage() {
     setMetaTag('twitter:title', storeDisplayName);
     setMetaTag('twitter:description', storeDesc);
     setMetaTag('twitter:image', storeOgImg);
-
-    // Ícono dinámico de pestaña y Share Sheet móvil (evita mostrar el logo de otra tienda)
-    setLinkTag('icon', storeOgImg);
-    setLinkTag('apple-touch-icon', storeOgImg);
 
     return () => {
       const defaultOgImg = `${window.location.origin}/logo512.png`;
@@ -184,8 +172,6 @@ export default function StorePage() {
       setMetaTag('twitter:title', "✨ Venezuela Multi Hilos");
       setMetaTag('twitter:description', "Descubre tiendas y productos exclusivos.");
       setMetaTag('twitter:image', defaultOgImg);
-      setLinkTag('icon', "/vite.svg");
-      setLinkTag('apple-touch-icon', "/logo192.png");
     };
   }, [storeData, normalizedStoreId]);
 

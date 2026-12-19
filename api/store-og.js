@@ -48,9 +48,9 @@ function normalizeOgImageUrl(candidate, fallback, origin = "") {
   }
 
   if (url.includes("res.cloudinary.com") && url.includes("/image/upload/")) {
-    const transformParams = "f_jpg,q_auto:good,c_limit,w_800,h_800";
+    const transformParams = "f_jpg,q_auto:good,c_pad,b_auto,w_800,h_800";
     url = url.replace(
-      /\/image\/upload\/(?:(?:f_|q_|c_|w_|h_|dpr_|ar_|g_)[^/]*\/)*/,
+      /\/image\/upload\/(?:(?:f_|q_|c_|w_|h_|b_|dpr_|ar_|g_)[^/]*\/)*/,
       `/image/upload/${transformParams}/`
     );
   }
@@ -178,14 +178,18 @@ export default async function handler(req, res) {
   const safeTitle = escapeHtml(ogTitle);
   const safeDesc = escapeHtml(ogDescription);
   const safeUrl = escapeHtml(canonicalRequestUrl);
-  const safeImage = escapeHtml(normalizeOgImageUrl(ogImage, defaultImage, origin));
+  const resolvedSafeImage = normalizeOgImageUrl(ogImage, defaultImage, origin);
+  const safeImage = escapeHtml(resolvedSafeImage);
+  const ogImageType = /\.png(\?|$)/i.test(resolvedSafeImage) ? "image/png" : "image/jpeg";
   const safeRedirectHref = escapeHtml(targetRedirect);
 
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=120");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Vary", "User-Agent");
 
   // Los crawlers (WhatsApp, Facebook, Telegram, etc.) reciben OG tags puros sin redirect
   const redirectScript = isCrawler
@@ -208,6 +212,7 @@ export default async function handler(req, res) {
   <meta property="og:description"      content="${safeDesc}" />
   <meta property="og:image"            content="${safeImage}" />
   <meta property="og:image:secure_url" content="${safeImage}" />
+  <meta property="og:image:type"       content="${ogImageType}" />
   <meta property="og:image:alt"        content="${safeTitle}" />
   <meta property="og:image:width"      content="800" />
   <meta property="og:image:height"     content="800" />

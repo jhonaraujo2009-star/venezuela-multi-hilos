@@ -84,9 +84,9 @@ export function getStoreOgImage(store, explicitOrigin) {
   }
 
   if (url.includes("res.cloudinary.com") && url.includes("/image/upload/")) {
-    const transformParams = "f_jpg,q_auto:good,c_limit,w_800,h_800";
+    const transformParams = "f_jpg,q_auto:good,c_pad,b_auto,w_800,h_800";
     url = url.replace(
-      /\/image\/upload\/(?:(?:f_|q_|c_|w_|h_|dpr_|ar_|g_)[^/]*\/)*/,
+      /\/image\/upload\/(?:(?:f_|q_|c_|w_|h_|b_|dpr_|ar_|g_)[^/]*\/)*/,
       `/image/upload/${transformParams}/`
     );
   }
@@ -99,7 +99,7 @@ export function getStoreOgImage(store, explicitOrigin) {
  * de vistas previas de WhatsApp/redes cuando la tienda cambia su logo o datos.
  */
 export function computeStoreShareVersion(store) {
-  const input = `${getRawStoreLogo(store)}|${cleanUrl(store?.nombre)}|${cleanUrl(
+  const input = `ogv2|${getRawStoreLogo(store)}|${cleanUrl(store?.nombre)}|${cleanUrl(
     store?.heroDescription
   )}`;
   let hash = 0x811c9dc5;
