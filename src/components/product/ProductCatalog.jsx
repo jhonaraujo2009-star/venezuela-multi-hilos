@@ -305,7 +305,7 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
 
   if (loading) {
     return (
-      <div className="px-3.5 sm:px-4 pb-24 pt-4 animate-in fade-in duration-500">
+      <div className="px-4 pb-24 pt-4 animate-in fade-in duration-500">
         <div className="flex flex-col items-center mb-6 opacity-60">
           <div className="h-6 w-48 bg-pink-100/50 rounded-full animate-pulse mb-3"></div>
           <div className="h-3 w-24 bg-gray-100 rounded-full animate-pulse"></div>
@@ -396,7 +396,7 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
 
   if (!activeFilter || activeFilter === "all") {
     return (
-      <div ref={catalogTopRef} className="px-3.5 sm:px-4 pb-24 space-y-4 scroll-mt-24">
+      <div ref={catalogTopRef} className="px-4 pb-24 space-y-4 scroll-mt-24">
         <div className="pt-2 pb-1 text-center">
           <div className="inline-flex items-center justify-center gap-2.5 mb-1">
             <span className="w-6 h-[1px] bg-gradient-to-r from-transparent to-gray-300" />
@@ -484,7 +484,7 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
                 </div>
                 
                 {/* Bloque editorial inferior */}
-                <div className="absolute inset-x-0 bottom-0 z-10 p-3 sm:p-3.5 flex flex-col items-start text-left">
+                <div className="absolute inset-x-0 bottom-0 z-10 p-3.5 flex flex-col items-start text-left">
                   <span
                     className="h-[2px] w-6 group-hover:w-10 rounded-full mb-1.5 transition-all duration-300"
                     style={{ backgroundColor: storeAccentColor }}
@@ -580,29 +580,22 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
               {/* 🌟 2. GRADIENTE DEGRADADO SUAVE (Transparente arriba para ver la joya nítida; oscuro abajo para leer el texto) */}
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent transition-opacity group-hover:from-black/90 pointer-events-none" />
 
-              {/* 🌟 3. BADGE SUPERIOR IZQUIERDO: PRECIO FINAL CON DESCUENTO */}
-              {subcat.finalPrice > 0 && (
-                <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5">
-                  <div className="bg-black/65 backdrop-blur-md text-white text-[10px] font-black px-2.5 py-1 rounded-full border border-white/20 shadow-md flex items-center gap-1.5 uppercase tracking-wider">
+              {/* 🌟 3 & 4. BARRA SUPERIOR FLEXIBLE: DESCUENTO/PRECIO A LA IZQUIERDA + CANTIDAD DE PIEZAS A LA DERECHA (SIN SOLAPAMIENTO) */}
+              <div className="absolute top-2.5 inset-x-2.5 z-10 flex items-center justify-between gap-1.5">
+                {subcat.discountPerc > 0 ? (
+                  <span className="bg-rose-600/95 backdrop-blur-md text-white text-[8.5px] font-black px-2 py-0.5 rounded-full border border-white/20 shadow-md uppercase tracking-wider shrink-0">
+                    🔥 -{subcat.discountPerc}%
+                  </span>
+                ) : subcat.finalPrice > 0 ? (
+                  <span className="bg-black/65 backdrop-blur-md text-white text-[9px] font-black px-2 py-0.5 rounded-full border border-white/20 shadow-md inline-flex items-center gap-1 shrink-0">
                     <span className="text-amber-300">⭐</span>
                     <span>${subcat.finalPrice.toFixed(2)}</span>
-                    {subcat.hasDiscount && subcat.oldPrice > subcat.finalPrice && (
-                      <span className="line-through text-gray-400 text-[9px] font-medium">
-                        ${subcat.oldPrice.toFixed(2)}
-                      </span>
-                    )}
-                  </div>
-                  {subcat.discountPerc > 0 && (
-                    <span className="bg-red-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full shadow-sm">
-                      -{subcat.discountPerc}%
-                    </span>
-                  )}
-                </div>
-              )}
+                  </span>
+                ) : (
+                  <span />
+                )}
 
-              {/* 🌟 4. BADGE SUPERIOR DERECHO: CANTIDAD DE PIEZAS */}
-              <div className="absolute top-3 right-3 z-10">
-                <span className="bg-pink-600/95 backdrop-blur-md text-white text-[9px] font-black px-2.5 py-1 rounded-full shadow-md uppercase tracking-wider border border-white/20">
+                <span className="bg-pink-600/95 backdrop-blur-md text-white text-[8.5px] font-black px-2 py-0.5 rounded-full shadow-md uppercase tracking-wider border border-white/20 shrink-0">
                   {subcat.products.length} {subcat.products.length === 1 ? 'pieza' : 'piezas'}
                 </span>
               </div>
