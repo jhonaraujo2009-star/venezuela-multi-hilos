@@ -62,11 +62,9 @@ img[loading="lazy"].loaded {
 @keyframes createStoreNeonPulse {
   0%, 100% {
     opacity: 0.42;
-    transform: scaleY(0.96) scaleX(0.92);
   }
   45%, 55% {
-    opacity: 0.95;
-    transform: scaleY(1.03) scaleX(1.12);
+    opacity: 0.92;
   }
 }
 
@@ -131,6 +129,18 @@ img[loading="lazy"].loaded {
   50% {
     transform: translateX(2.5px);
   }
+}
+
+.create-store-ribbon-fixed {
+  position: fixed;
+  left: 0;
+  top: 250px;
+  top: 50svh;
+  transform: translate3d(0, -50%, 0);
+  -webkit-transform: translate3d(0, -50%, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
 }
 
 .create-store-ribbon-border {

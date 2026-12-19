@@ -7,6 +7,7 @@ import { useBackButton } from "../../hooks/useBackButton";
 import { motion, AnimatePresence } from "framer-motion"; // 🌟 MAGIA: Importamos framer-motion para las animaciones Premium
 import { calculateProductPricing } from "../../utils/pricing";
 import { normalizeImageUrl } from "../../utils/imageNormalizer";
+import { sortStoreSessions } from "../../utils/sessionOrder";
 
 // ═══════════════════════════════════════════════════════════════════
 // 🌟 SISTEMA INTELIGENTE DE SUB-CATEGORÍAS 🌟
@@ -275,13 +276,14 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
     };
   }, [storeData?.id]); 
 
-  // 🌟 INCLUIR PRODUCTOS HUÉRFANOS (sin categoría o con categoría eliminada/oculta)
+  // 🌟 ORDEN INTELIGENTE (Fijadas por admin primero, resto A–Z) + PRODUCTOS HUÉRFANOS AL FINAL
   const displaySessions = useMemo(() => {
-    const validIds = new Set(sessions.map(s => s.id));
+    const orderedSessions = sortStoreSessions(sessions);
+    const validIds = new Set(orderedSessions.map(s => s.id));
     const hasOrphans = products.some(p => !validIds.has(p.sessionId));
     return hasOrphans
-      ? [...sessions, { id: "orphans", name: "Catálogo General" }]
-      : sessions;
+      ? [...orderedSessions, { id: "orphans", name: "Catálogo General" }]
+      : orderedSessions;
   }, [sessions, products]);
 
   const matchesSession = (p, targetSessionId) => {

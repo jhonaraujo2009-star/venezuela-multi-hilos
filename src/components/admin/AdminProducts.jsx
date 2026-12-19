@@ -8,6 +8,12 @@ import { useApp } from "../../context/AppContext"; // 🌟 INYECTAMOS EL CEREBRO
 import { uploadImage } from "../../utils/imageUploader";
 import { calculateProductPricing } from "../../utils/pricing";
 import { normalizeImageUrl } from "../../utils/imageNormalizer";
+import {
+  isSessionPinned,
+  sortStoreSessions,
+  pinSessionFirst,
+  unpinSession,
+} from "../../utils/sessionOrder";
 import JSZip from "jszip";
 
 // ==========================================
@@ -433,12 +439,13 @@ export default function AdminProducts() {
       }
     );
 
-    // 🌟 MAGIA 2: El panel admin AHORA ESCUCHA en tiempo real las sesiones de la tienda
+    // 🌟 MAGIA 2: El panel admin AHORA ESCUCHA en tiempo real las colecciones ordenadas de la tienda
     const qSessions = query(collection(db, "sessions"), where("storeId", "==", storeData.id));
     const unsubSessions = onSnapshot(
       qSessions,
       (snap) => {
-        setSessions(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setSessions(sortStoreSessions(list));
       },
       (err) => console.warn("Error leyendo sesiones:", err)
     );
@@ -700,27 +707,103 @@ export default function AdminProducts() {
               </p>
             </div>
           ) : (
-            displayGroups.map((group) => (
+            displayGroups.map((group) => {
+              const pinnedList = sessions.filter((s) => isSessionPinned(s));
+              const isPinnedGroup = group.id !== "orphans" && isSessionPinned(group);
+              const pinnedRank = isPinnedGroup
+                ? pinnedList.findIndex((s) => s.id === group.id) + 1
+                : 0;
+
+              return (
               <div key={group.id} className="bg-white rounded-[2rem] shadow-sm border border-gray-100 overflow-hidden transition-all duration-300">
                 
-                {/* Cabecera del Acordeón */}
-                <button 
-                  onClick={() => toggleSession(group.id)}
-                  className="w-full flex items-center justify-between p-5 hover:bg-gray-50/50 transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gray-50 flex items-center justify-center text-xl shadow-inner">
+                {/* Cabecera del Acordeón (sin botones anidados) */}
+                <div className="w-full flex items-center justify-between gap-2 p-4 sm:p-5 hover:bg-gray-50/50 transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => toggleSession(group.id)}
+                    className="flex-1 min-w-0 flex items-center gap-3 text-left"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-gray-50 flex items-center justify-center text-xl shadow-inner shrink-0">
                       {isExpanded(group.id) ? "📂" : "📁"}
                     </div>
-                    <div className="text-left">
-                      <h3 className="font-bold text-gray-900 text-sm">{group.name}</h3>
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-gray-900 text-sm truncate">{group.name}</h3>
                       <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{group.items.length} Productos</p>
                     </div>
-                  </div>
-                  <div className={`transform transition-transform duration-300 text-gray-400 ${isExpanded(group.id) ? "rotate-180" : ""}`}>
+                  </button>
+
+                  {group.id !== "orphans" && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {isPinnedGroup && pinnedRank === 1 ? (
+                        <button
+                          type="button"
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            try {
+                              await unpinSession(db, sessions, group.id, storeData.id);
+                              toast.success(`"${group.name}" volvió al orden automático A–Z`);
+                            } catch (err) {
+                              toast.error(err?.message || "No se pudo actualizar el orden");
+                            }
+                          }}
+                          title="Quitar prioridad #1 (volver a A–Z)"
+                          className="text-[9px] font-black uppercase tracking-wider px-2.5 py-1.5 rounded-full text-white shadow-sm whitespace-nowrap transition-transform active:scale-95"
+                          style={{ background: "var(--primary)" }}
+                        >
+                          📌 1° en Tienda
+                        </button>
+                      ) : isPinnedGroup ? (
+                        <>
+                          <span className="text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full bg-pink-100 text-pink-700 whitespace-nowrap">
+                            📌 #{pinnedRank}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              try {
+                                await pinSessionFirst(db, sessions, group.id, storeData.id);
+                                toast.success(`📌 "${group.name}" ahora se muestra de #1 en tu tienda`);
+                              } catch (err) {
+                                toast.error(err?.message || "No se pudo actualizar el orden");
+                              }
+                            }}
+                            className="text-[9px] font-black uppercase tracking-wider px-2.5 py-1.5 rounded-full bg-pink-50 hover:bg-pink-100 text-pink-600 border border-pink-200 whitespace-nowrap"
+                          >
+                            Poner 1°
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            try {
+                              await pinSessionFirst(db, sessions, group.id, storeData.id);
+                              toast.success(`📌 "${group.name}" ahora se muestra de #1 en tu tienda`);
+                            } catch (err) {
+                              toast.error(err?.message || "No se pudo actualizar el orden");
+                            }
+                          }}
+                          title="Mostrar esta colección de primero en tu tienda"
+                          className="text-[9px] font-black uppercase tracking-wider px-2.5 py-1.5 rounded-full bg-gray-100 hover:bg-pink-50 text-gray-600 hover:text-pink-600 border border-gray-200 hover:border-pink-200 whitespace-nowrap transition-colors"
+                        >
+                          📌 Mostrar 1°
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => toggleSession(group.id)}
+                    aria-label={isExpanded(group.id) ? "Contraer colección" : "Expandir colección"}
+                    className={`p-1 transform transition-transform duration-300 text-gray-400 shrink-0 ${isExpanded(group.id) ? "rotate-180" : ""}`}
+                  >
                     ▼
-                  </div>
-                </button>
+                  </button>
+                </div>
 
                 <div 
                   className={`grid transition-all duration-500 ease-in-out ${
@@ -804,7 +887,8 @@ export default function AdminProducts() {
                 </div>
 
               </div>
-            ))
+              );
+            })
           )}
         </div>
       )}

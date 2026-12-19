@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 
 const DISMISS_STORAGE_KEY = "create_store_ribbon_dismissed";
@@ -23,15 +24,15 @@ export default function CreateStoreRibbon() {
     } catch (err) {}
   };
 
-  return (
-    <div className="fixed left-0 top-1/2 -translate-y-1/2 z-[35] flex flex-col items-start select-none pointer-events-none">
+  const ribbonContent = (
+    <div className="create-store-ribbon-fixed z-[35] flex flex-col items-start select-none pointer-events-none">
       {/* Botón "X" para cerrar la franja */}
       <button
         type="button"
         onClick={handleClose}
         title="Cerrar aviso"
         aria-label="Cerrar franja de crear tienda gratis"
-        className="pointer-events-auto mb-1 ml-0.5 sm:mb-1.5 sm:ml-1.5 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-[#14091d]/90 hover:bg-pink-600 text-pink-200 hover:text-white border border-pink-400/45 shadow-[0_4px_14px_rgba(0,0,0,0.3)] backdrop-blur-md flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400"
+        className="pointer-events-auto touch-manipulation mb-1 ml-0.5 sm:mb-1.5 sm:ml-1.5 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-[#14091d]/90 hover:bg-pink-600 text-pink-200 hover:text-white border border-pink-400/45 shadow-[0_4px_14px_rgba(0,0,0,0.3)] backdrop-blur-md flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400"
       >
         <svg
           className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5"
@@ -53,7 +54,7 @@ export default function CreateStoreRibbon() {
         to="/registro-vendedor"
         aria-label="¡Crea tu tienda virtual gratis!"
         title="¡Crea tu tienda virtual gratis!"
-        className="group relative flex items-center pointer-events-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 rounded-r-[14px] sm:rounded-r-[20px]"
+        className="group relative flex items-center pointer-events-auto touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 rounded-r-[14px] sm:rounded-r-[20px]"
       >
         {/* Aura luminosa pulsante proyectada hacia el interior */}
         <span
@@ -150,4 +151,6 @@ export default function CreateStoreRibbon() {
       </Link>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(ribbonContent, document.body) : null;
 }

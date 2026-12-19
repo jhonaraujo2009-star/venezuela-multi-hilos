@@ -73,7 +73,7 @@ export default function AdminPage() {
     { path: `/${storeId}/admin/pos`, label: "🏪 Punto Venta" }, // 🌟 Link del POS añadido como segundo ítem para agilidad
     { path: `/${storeId}/admin/pedidos`, label: "🛒 Historial de Ventas" }, // 🌟 Renombrado a petición
     { path: `/${storeId}/admin/interfaz`, label: "🎨 Interfaz" },
-    { path: `/${storeId}/admin/sesiones`, label: "📂 Sesiones" },
+    { path: `/${storeId}/admin/sesiones`, label: "📂 Colecciones" },
     { path: `/${storeId}/admin/productos`, label: "📦 Productos" },
     { path: `/${storeId}/admin/estadisticas`, label: "📊 Estadísticas" },
     { path: `/${storeId}/admin/inbox`, label: "📦 Pedidos por Confirmar" }, // 🌟 Renombrado Inbox
